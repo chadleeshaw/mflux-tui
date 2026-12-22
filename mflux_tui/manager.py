@@ -14,16 +14,16 @@ from textual.widgets import (
     TabbedContent, TabPane,
 )
 
-from catalog import QUANTS, Entry, build, quant_name, ram_bytes, repo_cache_dir, your_speeds
-from common import LORAS, OUTPUT
-from downloads import (
+from .catalog import QUANTS, Entry, build, quant_name, ram_bytes, repo_cache_dir, your_speeds
+from .common import LORAS, OUTPUT
+from .downloads import (
     DownloadState, disk_size, download_lora, download_model, format_size, remove_cached_repo, sidecar_path,
     stop_download,
 )
-from lora_search import (
+from .lora_search import (
     FINDERS, SOURCE_NAMES, SORTS, LoraResult, count_column_title, is_trending, ranking_basis,
 )
-from widgets import Confirm, UpSelect
+from .widgets import Confirm, UpSelect
 
 NEVER_RUN = 1e9  # sorts models you haven't run yet last
 MAX_NAME_CHARS = 50

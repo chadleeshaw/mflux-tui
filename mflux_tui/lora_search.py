@@ -4,8 +4,8 @@ import re
 import urllib.parse
 from dataclasses import dataclass, field
 
-from catalog import Entry
-from common import get_json
+from .catalog import Entry
+from .common import get_json
 
 SOURCE_NAMES = {"civitai": "Civitai", "hf": "Hugging Face"}
 # Sort choices → (Civitai period, Hugging Face sort). HF has no all-time sort, and its

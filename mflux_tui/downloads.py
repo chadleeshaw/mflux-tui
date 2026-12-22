@@ -10,8 +10,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
-from catalog import mflux_python, repo_cache_dir
-from common import MODELS_DIR, USER_AGENT
+from .catalog import mflux_python, repo_cache_dir
+from .common import MODELS_DIR, USER_AGENT
 
 
 @dataclass

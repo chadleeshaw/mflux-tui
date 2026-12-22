@@ -3,7 +3,7 @@
 import pytest
 from samples import CIVITAI, HF_ITEMS, make_entry
 
-import lora_search
+from mflux_tui import lora_search
 
 
 def test_search_hf_filters_nsfw_and_builds_results(monkeypatch):

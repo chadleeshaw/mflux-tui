@@ -4,7 +4,7 @@ import asyncio
 
 import pytest
 
-import generation
+from mflux_tui import generation
 
 
 @pytest.mark.parametrize("frame,groups", [

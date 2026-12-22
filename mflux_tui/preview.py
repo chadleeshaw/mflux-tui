@@ -9,7 +9,7 @@ from textual.containers import Horizontal
 from textual.widgets import Label
 from textual_image._terminal import get_cell_size
 
-from gallery import GalleryItem, ImageWidget, Kind
+from .gallery import GalleryItem, ImageWidget, Kind
 
 IMAGE_SETTLE_SECS = 0.15
 MIN_CAPTION_WIDTH = 30

@@ -10,9 +10,9 @@ from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from pathlib import Path
 
-from common import MODELS_DIR, ROOT
+from .common import MODELS_DIR
 
-GEN = ROOT / "gen.sh"
+GEN = Path(__file__).with_name("gen.sh")
 # tqdm frame, e.g. " 38%|███  | 3/8 [00:19<00:31,  6.3s/it]"
 TQDM_PROGRESS = re.compile(r"(\d+)/(\d+) \[[\d:]+<([\d:]+|\?)")
 
@@ -46,7 +46,7 @@ class Generation:
     async def start(cls, args: list[str], output_dir: Path) -> "Generation":
         steps_dir = Path(tempfile.mkdtemp(prefix="mflux-steps-"))
         proc = await asyncio.create_subprocess_exec(
-            str(GEN), *args, "-p", str(steps_dir), "-o", str(output_dir),
+            "bash", str(GEN), *args, "-p", str(steps_dir), "-o", str(output_dir),
             env={**os.environ, "MFLUX_TUI_MODELS": str(MODELS_DIR)},  # gen.sh's weights cache
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
             start_new_session=True,

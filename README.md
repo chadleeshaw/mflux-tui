@@ -7,16 +7,25 @@ A terminal app for generating images with [mflux](https://github.com/filipstrand
 ## Requirements
 
 - An Apple Silicon Mac, because mflux runs on MLX.
-- [uv](https://docs.astral.sh/uv/). The script installs its own Python dependencies (Textual, textual-image) on first run.
-- mflux. If `mflux-generate` isn't on your `PATH`, the launcher offers to run `uv tool install mflux` for you.
+- [uv](https://docs.astral.sh/uv/), which installs the app and its Python dependencies.
+- mflux, in the version range this release is tested with (currently `mflux>=0.25.0,<0.26`). If it's missing, or outside that range, the launcher offers to run `uv tool install --force` with that requirement for you.
 
-## Run
+## Install and run
 
 ```sh
-./tui.py
+uv tool install git+https://github.com/chadleeshaw/mflux-tui
+mflux-tui
 ```
 
-Before the app starts it checks for mflux, creates the `models/`, `loras/` and `output/` folders if they're missing, and after it starts it checks PyPI for a newer mflux (a toast tells you how to upgrade).
+Or from a checkout, without installing: `./tui.py`.
+
+Before the app starts it checks for mflux and creates `~/mflux-tui/` with `models/`, `loras/` and `output/` inside. After it starts it checks GitHub for a newer mflux-tui.
+
+## Updating
+
+When a newer release exists, a toast says so. Open the command palette (ctrl+p) and run **Update mflux-tui**: it installs the release's wheel with `uv tool install --force` and asks you to restart. From a checkout it tells you to `git pull` instead. Each release is a tag (`v0.2.0`) with the wheel attached; the release workflow builds it from the tag after running the tests.
+
+mflux itself is not updated on its own. It's 0.x, so a minor release can change what this app depends on, and each mflux-tui release declares the mflux range it was tested with (`MFLUX_MIN` and `MFLUX_BELOW` in `mflux_tui/catalog.py`). To move to a newer mflux, update mflux-tui.
 
 The first model you use is Qwen Image 2.1 Turbo, 8-bit, which downloads on first generation. Open the manager (F2) to get others.
 
@@ -67,28 +76,29 @@ In the prompt boxes: Home/End, ctrl+a/ctrl+e (line start/end), F7 (select all), 
 
 | Variable | Default | Does |
 |---|---|---|
-| `MFLUX_TUI_MODELS` | `./models` | Hugging Face weights cache |
-| `MFLUX_TUI_OUTPUT` | `./output` | The gallery and where images are saved |
-| `MFLUX_TUI_LORAS` | `./loras` | `<model>/*.safetensors` |
+| `MFLUX_TUI_HOME` | `~/mflux-tui` | Parent of the three folders below |
+| `MFLUX_TUI_MODELS` | `$MFLUX_TUI_HOME/models` | Hugging Face weights cache |
+| `MFLUX_TUI_OUTPUT` | `$MFLUX_TUI_HOME/output` | The gallery and where images are saved |
+| `MFLUX_TUI_LORAS` | `$MFLUX_TUI_HOME/loras` | `<model>/*.safetensors` |
 | `CIVITAI_TOKEN` | unset | Civitai API key for downloads that need one |
 | `HF_TOKEN` | unset | Hugging Face token (sent only to huggingface.co) |
 | `MFLUX_TUI_HALFCELL` | unset | Draw images with text cells instead of terminal graphics. Used automatically in Orca, whose terminal garbles graphics |
 
-`~` is expanded in the three folder variables. Moving `MFLUX_TUI_MODELS` doesn't move models you've already downloaded; copy `models/` across.
+`~` is expanded in the folder variables. Changing one doesn't move what's already downloaded; move the folder yourself.
 
 ## gen.sh
 
-The app runs `gen.sh` for each image, and you can run it yourself. Run it without arguments for usage.
+The app runs `mflux_tui/gen.sh` for each image, and you can run it yourself. Run it without arguments for usage.
 
 ```sh
-./gen.sh "a lighthouse at dusk" -s 42 -w 768 -h 1344
+./mflux_tui/gen.sh "a lighthouse at dusk" -s 42 -w 768 -h 1344
 ```
 
-It defaults to Qwen Image 2.1 Turbo, 8-bit. To use another model, give `-c` the mflux command, `-r` the Hugging Face repo and `-b` the mflux model name; `python3 catalog.py` prints the models and their commands. It prints the saved file's path.
+It defaults to Qwen Image 2.1 Turbo, 8-bit. To use another model, give `-c` the mflux command, `-r` the Hugging Face repo and `-b` the mflux model name; `python3 -m mflux_tui.catalog` prints the models and their commands. It prints the saved file's path.
 
 ## Adding a model family
 
-mflux's model list doesn't say which command runs a model. If a new family shows up in mflux but not in the Models tab, add its registry key prefix to `COMMANDS` in `catalog.py`. To make LoRA search work for it on Civitai, add its Civitai base model names to `CIVITAI_BASES`.
+mflux's model list doesn't say which command runs a model. If a new family shows up in mflux but not in the Models tab, add its registry key prefix to `COMMANDS` in `mflux_tui/catalog.py`. To make LoRA search work for it on Civitai, add its Civitai base model names to `CIVITAI_BASES`.
 
 ## Limits
 
@@ -100,24 +110,26 @@ mflux's model list doesn't say which command runs a model. If a new family shows
 
 | File | Contains |
 |---|---|
-| `tui.py` | The app: controls, generation, remix, pickers |
-| `gallery.py` | The gallery list and its file actions, full-screen view, dialogs |
-| `preview.py` | The preview pane and the live step view |
-| `generation.py` | One `gen.sh` run and its progress parsing |
-| `manager.py` | The F2 screen |
-| `catalog.py` | The model catalog, mflux install and update checks, reading image settings |
-| `downloads.py` | Model and LoRA downloads, on-disk sizes and cleanup |
-| `lora_search.py` | Civitai and Hugging Face LoRA search |
-| `widgets.py` | Shared widgets (upward select, confirm dialog, prompt box) |
-| `common.py` | Folder locations and the HTTP helper |
+| `tui.py` | Runs the app from a checkout |
+| `mflux_tui/tui.py` | The app: controls, generation, remix, pickers |
+| `mflux_tui/gallery.py` | The gallery list and its file actions, full-screen view, dialogs |
+| `mflux_tui/preview.py` | The preview pane and the live step view |
+| `mflux_tui/generation.py` | One `gen.sh` run and its progress parsing |
+| `mflux_tui/manager.py` | The F2 screen |
+| `mflux_tui/catalog.py` | The model catalog, the supported mflux range and its install, reading image settings |
+| `mflux_tui/downloads.py` | Model and LoRA downloads, on-disk sizes and cleanup |
+| `mflux_tui/lora_search.py` | Civitai and Hugging Face LoRA search |
+| `mflux_tui/selfupdate.py` | Finding and installing a newer mflux-tui release |
+| `mflux_tui/widgets.py` | Shared widgets (upward select, confirm dialog, prompt box) |
+| `mflux_tui/common.py` | Folder locations and the HTTP helper |
 
 ## Tests
 
 ```sh
-uv run --with 'textual>=0.87' --with 'textual-image[textual]>=0.8' --with pillow --with pytest pytest tests
+uv run --with pytest pytest
 ```
 
-Network calls and mflux are stubbed; the tests need neither.
+Network calls and mflux are stubbed; the tests need neither, and they never touch `~/mflux-tui`.
 
 ## License
 

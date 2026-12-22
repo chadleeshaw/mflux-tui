@@ -15,7 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from common import MODELS_DIR, get_json
+from .common import MODELS_DIR, get_json, version_key
 
 CACHE = MODELS_DIR / "catalog.json"
 MAX_AGE = 24 * 3600
@@ -134,19 +134,42 @@ def ram_bytes() -> int:
     return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
 
 
-INSTALL_COMMAND = ["uv", "tool", "install", "mflux"]
-UPGRADE_COMMAND = ["uv", "tool", "upgrade", "mflux"]
+# The mflux versions this app is tested with. mflux is 0.x, so a minor release can change its model
+# registry, commands, flags or progress output: widen the range only after the tests pass on the new one.
+MFLUX_MIN, MFLUX_BELOW = "0.25.0", "0.26"
+MFLUX_REQUIREMENT = f"mflux>={MFLUX_MIN},<{MFLUX_BELOW}"
+INSTALL_COMMAND = ["uv", "tool", "install", "--force", MFLUX_REQUIREMENT]
 
 
-def ensure_mflux(ask=input) -> bool:
-    """True when mflux-generate is on PATH. If not, offer to install mflux with uv (run before the TUI starts)."""
-    if shutil.which("mflux-generate"):
-        return True
-    print("mflux is required, but mflux-generate is not on your PATH.")
+def mflux_supported(version: str) -> bool:
+    return version_key(MFLUX_MIN) <= version_key(version) < version_key(MFLUX_BELOW)
+
+
+def mflux_python() -> Path:
+    """The python of the venv mflux is installed in."""
+    command = shutil.which("mflux-generate")
+    if command is None:
+        raise RuntimeError("mflux is not installed: mflux-generate is not on PATH")
+    return Path(command).resolve().parent / "python"
+
+
+def installed_mflux_version() -> str | None:
+    """None when it can't be read, e.g. mflux was installed some way that has no `python` beside its command."""
+    script = "import importlib.metadata as m; print(m.version('mflux'))"
+    try:
+        out = subprocess.run([str(mflux_python()), "-c", script], capture_output=True, text=True, check=True)
+    except (OSError, RuntimeError, subprocess.CalledProcessError):
+        return None
+    return out.stdout.strip() or None
+
+
+def install_mflux(ask, question: str) -> bool:
+    """Offer to install the supported mflux with uv; True once it's installed and on PATH."""
+    command = " ".join(INSTALL_COMMAND)
     if not shutil.which("uv"):
-        print("Install uv (https://docs.astral.sh/uv/), then run: " + " ".join(INSTALL_COMMAND))
+        print(f"Install uv (https://docs.astral.sh/uv/), then run: {command}")
         return False
-    if ask(f"Install it now with `{' '.join(INSTALL_COMMAND)}`? [y/N] ").strip().lower() != "y":
+    if ask(f"{question} with `{command}`? [y/N] ").strip().lower() != "y":
         return False
     if subprocess.run(INSTALL_COMMAND).returncode != 0:
         print("The install failed; see the output above.")
@@ -160,25 +183,19 @@ def ensure_mflux(ask=input) -> bool:
     return True
 
 
-def mflux_python() -> Path:
-    """The python of the venv mflux is installed in."""
-    command = shutil.which("mflux-generate")
-    if command is None:
-        raise RuntimeError("mflux is not installed: mflux-generate is not on PATH")
-    return Path(command).resolve().parent / "python"
-
-
-def version_key(version: str) -> tuple[int, ...]:
-    return tuple(int(part) for part in re.findall(r"\d+", version))
-
-
-def mflux_update() -> tuple[str, str] | None:
-    """(installed, latest) when PyPI has a newer mflux than the one installed, else None."""
-    script = "import importlib.metadata as m; print(m.version('mflux'))"
-    installed = subprocess.run([str(mflux_python()), "-c", script], capture_output=True, text=True,
-                               check=True).stdout.strip()
-    latest = get_json("https://pypi.org/pypi/mflux/json")["info"]["version"]
-    return (installed, latest) if version_key(latest) > version_key(installed) else None
+def ensure_mflux(ask=input) -> bool:
+    """False when there is no mflux to run. Run before the TUI starts: it offers to install mflux when it's
+    missing, and to replace a version outside the tested range (declining that only warns)."""
+    if not shutil.which("mflux-generate"):
+        print("mflux is required, but mflux-generate is not on your PATH.")
+        return install_mflux(ask, "Install the supported version")
+    version = installed_mflux_version()
+    if version is None or mflux_supported(version):
+        return True
+    print(f"mflux {version} is installed, but mflux-tui is tested with {MFLUX_REQUIREMENT}.")
+    if not install_mflux(ask, "Install the supported version"):
+        print("Continuing with an unsupported mflux; some things may not work.")
+    return True
 
 
 def registry() -> dict[str, dict]:

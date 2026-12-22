@@ -2,10 +2,7 @@
 
 import asyncio
 
-import catalog
-import gallery
-import manager
-import tui
+from mflux_tui import catalog, gallery, manager, tui
 
 
 def test_progress_label_fills_done_part():
@@ -108,30 +105,9 @@ def test_double_click_opens_a_folder_like_enter(tmp_path, monkeypatch):
     boot(tmp_path, monkeypatch, scenario)
 
 
-def test_app_announces_a_newer_mflux(tmp_path, monkeypatch):
-    monkeypatch.setattr(tui, "mflux_update", lambda: ("0.9.0", "0.10.0"))
-
+def test_command_palette_offers_to_update_the_app(tmp_path, monkeypatch):
     async def scenario(app, pilot):
-        await pilot.pause(0.3)
-        assert any("mflux 0.10.0 is out" in n.message for n in app._notifications)
-
-    boot(tmp_path, monkeypatch, scenario)
-
-
-def test_app_stays_quiet_when_mflux_is_current(tmp_path, monkeypatch):
-    async def scenario(app, pilot):
-        await pilot.pause(0.3)
-        assert not any("mflux" in n.message for n in app._notifications)
-
-    boot(tmp_path, monkeypatch, scenario)
-
-
-def test_command_palette_offers_a_manual_update_check(tmp_path, monkeypatch):
-    async def scenario(app, pilot):
-        commands = {c.title: c for c in app.get_system_commands(app.screen)}
-        commands["Check for mflux updates"].callback()
-        await pilot.pause(0.3)
-        assert any(n.message == "mflux is up to date" for n in app._notifications)
+        assert "Update mflux-tui" in [c.title for c in app.get_system_commands(app.screen)]
 
     boot(tmp_path, monkeypatch, scenario)
 
@@ -147,5 +123,28 @@ def test_command_palette_has_no_screenshot_command(tmp_path, monkeypatch):
     async def scenario(app, pilot):
         titles = [c.title for c in app.get_system_commands(app.screen)]
         assert "Screenshot" not in titles and "Quit" in titles
+
+    boot(tmp_path, monkeypatch, scenario)
+
+
+def test_app_announces_a_newer_release_of_itself(tmp_path, monkeypatch):
+    from mflux_tui import selfupdate
+    monkeypatch.setattr(tui, "app_update", lambda: selfupdate.AppUpdate("0.1.0", "0.2.0", "url"))
+
+    async def scenario(app, pilot):
+        await pilot.pause(0.3)
+        assert any("mflux-tui 0.2.0 is out" in n.message for n in app._notifications)
+
+    boot(tmp_path, monkeypatch, scenario)
+
+
+def test_palette_update_from_a_checkout_says_to_git_pull(tmp_path, monkeypatch):
+    monkeypatch.setattr(tui, "installed_version", lambda: None)
+
+    async def scenario(app, pilot):
+        commands = {c.title: c for c in app.get_system_commands(app.screen)}
+        commands["Update mflux-tui"].callback()
+        await pilot.pause(0.3)
+        assert any("git pull" in n.message for n in app._notifications)
 
     boot(tmp_path, monkeypatch, scenario)

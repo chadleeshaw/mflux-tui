@@ -1,6 +1,6 @@
 """Fixtures shared by several test modules."""
 
-import catalog
+from mflux_tui import catalog
 
 
 

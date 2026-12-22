@@ -4,10 +4,7 @@ import asyncio
 
 from samples import CIVITAI
 
-import catalog
-import lora_search
-import manager
-import tui
+from mflux_tui import catalog, gallery, lora_search, manager, tui
 
 ENTRY = catalog.Entry("flux2-klein-4b", "mflux-generate-flux2", "u", {"8": {"repo": "o/r", "size": 4 * 2**30}},
                       downloads=9, updated="2026-01-01")
@@ -18,6 +15,7 @@ def open_manager(tmp_path, monkeypatch, check):
     monkeypatch.setattr(lora_search, "get_json", lambda url: CIVITAI)
     monkeypatch.setattr(manager, "LORAS", tmp_path / "loras")
     monkeypatch.setattr(manager, "OUTPUT", tmp_path)
+    monkeypatch.setattr(gallery, "OUTPUT", tmp_path)  # the app's own gallery
 
     async def scenario():
         app = tui.MfluxTUI()

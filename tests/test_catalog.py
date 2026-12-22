@@ -6,7 +6,7 @@ import os
 import pytest
 from samples import make_entry
 
-import catalog
+from mflux_tui import catalog
 
 
 def test_longest_prefix_match_prefers_longest():
@@ -147,11 +147,13 @@ def test_mflux_python_without_mflux_on_path_says_so(monkeypatch):
 
 
 class FakeSystem:
-    """Stands in for PATH lookups and subprocess.run: `found` is what shutil.which knows."""
+    """Stands in for PATH lookups and subprocess.run: `found` is what shutil.which knows, `version` is
+    what the installed mflux reports."""
 
-    def __init__(self, monkeypatch, found, install_ok=True, installs=True):
-        monkeypatch.setenv("PATH", os.environ["PATH"])  # ensure_mflux edits PATH: restore it afterwards
-        self.found, self.ran, self.install_ok, self.installs = set(found), [], install_ok, installs
+    def __init__(self, monkeypatch, found, version="0.25.0", install_ok=True, installs=True):
+        monkeypatch.setenv("PATH", os.environ["PATH"])  # install_mflux edits PATH: restore it afterwards
+        self.found, self.ran, self.version = set(found), [], version
+        self.install_ok, self.installs = install_ok, installs
         monkeypatch.setattr(catalog.shutil, "which", lambda command: "/bin/" + command if command in self.found else None)
         monkeypatch.setattr(catalog.subprocess, "run", self.run)
 
@@ -161,34 +163,68 @@ class FakeSystem:
             if self.installs:
                 self.found.add("mflux-generate")
             return type("R", (), {"returncode": 0 if self.install_ok else 1})
-        return type("R", (), {"returncode": 0, "stdout": "/uv/bin\n"})  # uv tool dir --bin
+        if command[:3] == ["uv", "tool", "dir"]:
+            return type("R", (), {"returncode": 0, "stdout": "/uv/bin\n"})
+        return type("R", (), {"returncode": 0, "stdout": self.version + "\n"})  # the version query
+
+    @property
+    def installed(self):
+        return catalog.INSTALL_COMMAND in self.ran
 
 
 def never(prompt):
     raise AssertionError("should not ask")
 
 
-def test_ensure_mflux_does_nothing_when_installed(monkeypatch):
+@pytest.mark.parametrize("version,supported", [
+    ("0.25.0", True), ("0.25.9", True), ("0.24.9", False), ("0.26.0", False), ("1.0.0", False),
+])
+def test_mflux_supported_is_the_tested_range(version, supported):
+    assert catalog.mflux_supported(version) is supported
+
+
+def test_the_install_command_pins_the_tested_range():
+    assert catalog.INSTALL_COMMAND[-1] == f"mflux>={catalog.MFLUX_MIN},<{catalog.MFLUX_BELOW}"
+
+
+def test_ensure_mflux_accepts_a_supported_version_without_installing(monkeypatch):
+    system = FakeSystem(monkeypatch, {"mflux-generate"}, version="0.25.3")
+    assert catalog.ensure_mflux(never) and not system.installed
+
+
+def test_ensure_mflux_leaves_an_unreadable_version_alone(monkeypatch):
+    monkeypatch.setattr(catalog, "installed_mflux_version", lambda: None)
     system = FakeSystem(monkeypatch, {"mflux-generate"})
-    assert catalog.ensure_mflux(never) and system.ran == []
+    assert catalog.ensure_mflux(never) and not system.installed
 
 
-def test_ensure_mflux_installs_with_uv_when_you_say_yes(monkeypatch):
+@pytest.mark.parametrize("version", ["0.24.0", "0.26.1"])
+def test_ensure_mflux_offers_the_supported_version_instead_of_one_outside_the_range(monkeypatch, capsys, version):
+    system = FakeSystem(monkeypatch, {"mflux-generate", "uv"}, version=version)
+    assert catalog.ensure_mflux(lambda prompt: "y") and system.installed
+    assert f"mflux {version} is installed" in capsys.readouterr().out
+
+
+def test_ensure_mflux_declined_replacement_warns_and_continues(monkeypatch, capsys):
+    system = FakeSystem(monkeypatch, {"mflux-generate", "uv"}, version="0.26.1")
+    assert catalog.ensure_mflux(lambda prompt: "") and not system.installed
+    assert "unsupported mflux" in capsys.readouterr().out
+
+
+def test_ensure_mflux_installs_the_supported_version_when_missing(monkeypatch):
     system = FakeSystem(monkeypatch, {"uv"})
-    assert catalog.ensure_mflux(lambda prompt: "y")
-    assert catalog.INSTALL_COMMAND in system.ran
+    assert catalog.ensure_mflux(lambda prompt: "y") and system.installed
 
 
-def test_ensure_mflux_declined_installs_nothing(monkeypatch):
+def test_ensure_mflux_declined_install_when_missing_stops(monkeypatch):
     system = FakeSystem(monkeypatch, {"uv"})
-    assert not catalog.ensure_mflux(lambda prompt: "")
-    assert system.ran == []
+    assert not catalog.ensure_mflux(lambda prompt: "") and not system.installed
 
 
 def test_ensure_mflux_without_uv_explains_instead_of_asking(monkeypatch, capsys):
     FakeSystem(monkeypatch, set())
     assert not catalog.ensure_mflux(never)
-    assert "uv tool install mflux" in capsys.readouterr().out
+    assert "uv tool install" in capsys.readouterr().out
 
 
 def test_ensure_mflux_reports_a_failed_install(monkeypatch, capsys):
@@ -201,15 +237,3 @@ def test_ensure_mflux_installed_but_not_on_path_says_how_to_fix(monkeypatch, cap
     FakeSystem(monkeypatch, {"uv"}, installs=False)
     assert not catalog.ensure_mflux(lambda prompt: "y")
     assert "uv tool update-shell" in capsys.readouterr().out
-
-
-@pytest.mark.parametrize("installed,latest,update", [
-    ("0.9.1", "0.10.0", True),   # numeric, not string, comparison
-    ("0.10.0", "0.10.0", False),
-    ("0.11.0", "0.10.0", False),
-])
-def test_mflux_update_compares_versions_numerically(monkeypatch, installed, latest, update):
-    monkeypatch.setattr(catalog, "mflux_python", lambda: "python")
-    monkeypatch.setattr(catalog.subprocess, "run", lambda *a, **k: type("R", (), {"stdout": installed + "\n"}))
-    monkeypatch.setattr(catalog, "get_json", lambda url: {"info": {"version": latest}})
-    assert catalog.mflux_update() == ((installed, latest) if update else None)

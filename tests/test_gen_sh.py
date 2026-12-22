@@ -5,7 +5,7 @@ import stat
 import subprocess
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+GEN = Path(__file__).resolve().parent.parent / "mflux_tui" / "gen.sh"
 
 
 def run_gen(tmp_path, *args):
@@ -14,7 +14,7 @@ def run_gen(tmp_path, *args):
     stub.write_text('#!/bin/sh\nprintf "%s\\n" "$@" > "$STUB_ARGS"\n')
     stub.chmod(stub.stat().st_mode | stat.S_IEXEC)
     env = {**os.environ, "PATH": f"{stub.parent}:{os.environ['PATH']}", "STUB_ARGS": str(tmp_path / "args")}
-    result = subprocess.run([str(ROOT / "gen.sh"), *args], env=env, capture_output=True, text=True)
+    result = subprocess.run(["bash", str(GEN), *args], env=env, capture_output=True, text=True)
     argv = (tmp_path / "args").read_text().splitlines() if (tmp_path / "args").exists() else []
     return result, argv
 

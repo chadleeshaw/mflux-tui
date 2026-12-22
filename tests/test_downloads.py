@@ -5,8 +5,7 @@ import json
 
 import pytest
 
-import downloads
-import lora_search
+from mflux_tui import downloads, lora_search
 
 
 @pytest.mark.parametrize("size,text", [

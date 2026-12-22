@@ -3,12 +3,11 @@
 import asyncio
 
 import pytest
+from textual.app import App
 from textual.widgets import Select
 from textual.widgets._select import SelectOverlay
 
-import widgets
-from textual.app import App
-
+from mflux_tui import widgets
 
 
 def test_upselect_relies_on_textual_internals_that_exist():

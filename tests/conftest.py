@@ -1,15 +1,12 @@
-"""Run: uv run --with 'textual>=0.87' --with 'textual-image[textual]>=0.8' --with pillow --with pytest pytest tests"""
-
-import sys
-from pathlib import Path
+"""Run: uv run --with pytest pytest"""
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-
 
 @pytest.fixture(autouse=True)
-def no_update_check(monkeypatch):
-    """Booting the app checks PyPI and runs mflux's python; tests opt in to that."""
-    import tui
-    monkeypatch.setattr(tui, "mflux_update", lambda: None)
+def isolated_from_the_network_and_home(monkeypatch, tmp_path):
+    """Booting the app reads the model catalog and checks GitHub for a newer release; tests opt in to the real thing."""
+    from mflux_tui import catalog, tui
+    monkeypatch.setattr(catalog, "CACHE", tmp_path / "catalog.json")
+    monkeypatch.setattr(tui, "cached", lambda: ([], True))
+    monkeypatch.setattr(tui, "app_update", lambda: None)

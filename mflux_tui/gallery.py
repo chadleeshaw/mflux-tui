@@ -18,9 +18,9 @@ from textual.widgets import Footer, Input, Label, ListItem, ListView
 from textual_image.widget import HalfcellImage
 from textual_image.widget import Image as TerminalImage
 
-from catalog import read_meta
-from common import OUTPUT
-from widgets import Confirm
+from .catalog import read_meta
+from .common import OUTPUT
+from .widgets import Confirm
 
 # Orca's terminal garbles graphics-protocol images; use text-cell rendering there.
 ORCA = os.environ.get("MFLUX_TUI_HALFCELL") or os.environ.get("TERM_PROGRAM") == "Orca"

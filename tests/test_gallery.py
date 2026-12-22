@@ -2,7 +2,7 @@
 
 import os
 
-import gallery
+from mflux_tui import gallery
 
 
 def test_lora_summary():
