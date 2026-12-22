@@ -2,6 +2,8 @@
 
 A terminal app for generating images with [mflux](https://github.com/filipstrand/mflux) (MLX image models on Apple Silicon). Type a prompt, watch the image form step by step, browse and remix what you've made, and download models and LoRAs without leaving the terminal.
 
+![mflux-tui showing the gallery, a preview with its settings, and the prompt and controls](mflux-tui.jpg)
+
 ## Requirements
 
 - An Apple Silicon Mac, because mflux runs on MLX.
