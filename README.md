@@ -118,3 +118,7 @@ uv run --with 'textual>=0.87' --with 'textual-image[textual]>=0.8' --with pillow
 ```
 
 Network calls and mflux are stubbed; the tests need neither.
+
+## License
+
+[MIT](LICENSE)
