@@ -1,0 +1,8 @@
+# Data folders (see common.py); anchored so only the ones in the repo root match
+/models/
+/loras/
+/output/
+
+__pycache__/
+.pytest_cache/
+.ruff_cache/
